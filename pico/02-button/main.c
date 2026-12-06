@@ -23,7 +23,8 @@
 
 // SW2 が押された回数。割り込みの中で増やし、run_interrupt() で表示する。
 // TODO(課題 3):この宣言に足りないものがある。
-static uint32_t sw2_count = 0;
+volatile static uint32_t sw2_count = 0;
+static uint32_t last_t = 0;  // 最後に電圧が変わった時刻(マイクロ秒単位)。数えなかったときも更新する
 
 // ---------------------------------------------------------------------------
 // 課題 1:ポーリング
@@ -68,7 +69,11 @@ static void run_polling(void) {
 // TODO(課題 2):SW2 を入力にして内部プルアップを有効にし、押したときに上の関数が呼ばれるよう登録する。
 static void gpio_callback(uint gpio, uint32_t events) {
     if (gpio == SW2_PIN) {
-        sw2_count++;
+        uint32_t t = time_us_32();
+        if (t - last_t > 20000 && (events & GPIO_IRQ_EDGE_FALL)) {  // 前の変化から20ms以上たった立ち下がり(押したとき)だけ数える
+            sw2_count++;
+        }
+        last_t = t;
     }
 }
 
@@ -76,7 +81,7 @@ static void sw2_init(void) {
     gpio_init(SW2_PIN);
     gpio_set_dir(SW2_PIN, GPIO_IN);
     gpio_pull_up(SW2_PIN);
-    gpio_set_irq_enabled_with_callback(SW2_PIN, GPIO_IRQ_EDGE_FALL, true, &gpio_callback);
+    gpio_set_irq_enabled_with_callback(SW2_PIN, GPIO_IRQ_EDGE_FALL|GPIO_IRQ_EDGE_RISE, true, &gpio_callback);
 }
 
 static void run_interrupt(void) {
