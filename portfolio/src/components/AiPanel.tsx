@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ChatTurn } from "@/lib/ai/types";
 import type { Review } from "@/types/portfolio";
 import { Markdown } from "./Markdown";
@@ -46,6 +46,17 @@ export function AiPanel({ reviews, onReviewsChange }: Props) {
   const [input, setInput] = useState("");
   /** 大きく表示しているレポート */
   const [reading, setReading] = useState<Review | null>(null);
+
+  const chatRef = useRef<HTMLUListElement>(null);
+
+  // 会話が進んだら、最新の質問を枠の上端に合わせる(長い回答も頭から読めるように)。
+  // scrollIntoView はページ全体も動かすため、枠の中だけをスクロールする
+  useEffect(() => {
+    const list = chatRef.current;
+    const questions = list?.querySelectorAll<HTMLElement>('[data-role="user"]');
+    const last = questions?.[questions.length - 1];
+    if (list && last) list.scrollTop = last.offsetTop - 12;
+  }, [turns]);
 
   useEffect(() => {
     if (!reading) return;
@@ -212,11 +223,17 @@ export function AiPanel({ reviews, onReviewsChange }: Props) {
           )}
         </div>
         {turns.length > 0 && (
-          <ul className="flex flex-col gap-2" aria-label="会話">
+          <ul
+            ref={chatRef}
+            tabIndex={0}
+            className="relative flex max-h-[60vh] flex-col gap-2 overflow-y-auto overscroll-contain rounded-lg border border-line p-3"
+            aria-label="会話"
+          >
             {turns.map((t, i) => (
               <li
                 key={i}
-                className={`max-w-[90%] px-3.5 py-2.5 text-sm leading-relaxed ${
+                data-role={t.role}
+                className={`shrink-0 max-w-[90%] px-3.5 py-2.5 text-sm leading-relaxed ${
                   t.role === "user"
                     ? "self-end whitespace-pre-wrap rounded-xl rounded-br-sm bg-accent-soft"
                     : "self-start rounded-xl rounded-bl-sm bg-zinc-100"

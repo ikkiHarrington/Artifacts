@@ -98,6 +98,26 @@ describe("AiPanel", () => {
     expect(JSON.parse(String(init.body))).toEqual({ revealNames: true, messages: [{ role: "user", content: "偏りは?" }] });
   });
 
+  it("会話は高さを制限した枠の中でスクロールし、最新の質問を枠の上端に合わせる", async () => {
+    // jsdom はレイアウトを計算しないため、質問の位置だけ与える
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return this.textContent === "2つ目の質問" ? 500 : 12;
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ text: "回答" })));
+    render(<AiPanel reviews={[]} onReviewsChange={() => {}} />);
+
+    for (const [i, question] of ["1つ目の質問", "2つ目の質問"].entries()) {
+      await userEvent.type(screen.getByLabelText("質問"), question);
+      await userEvent.click(screen.getByRole("button", { name: "送信" }));
+      expect(await screen.findAllByText("回答")).toHaveLength(i + 1);
+    }
+
+    const list = screen.getByRole("list", { name: "会話" });
+    expect(list).toHaveClass("overflow-y-auto", "max-h-[60vh]");
+    expect(list.scrollTop).toBe(488);
+    vi.restoreAllMocks();
+  });
+
   it("チャットが失敗したらエラーを表示し、質問を入力欄に戻す", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ error: "API キーが設定されていません" }, 502)));
     render(<AiPanel reviews={[]} onReviewsChange={() => {}} />);
