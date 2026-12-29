@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AiPanel } from "./AiPanel";
 
@@ -116,6 +116,24 @@ describe("AiPanel", () => {
     expect(list).toHaveClass("overflow-y-auto", "max-h-[60vh]");
     expect(list.scrollTop).toBe(488);
     vi.restoreAllMocks();
+  });
+
+  it("Shift+Enter で改行し、Enter で送信する。変換を確定する Enter では送信しない", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ text: "回答" }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AiPanel reviews={[]} onReviewsChange={() => {}} />);
+    const box = screen.getByLabelText("質問");
+
+    await userEvent.type(box, "1行目{Shift>}{Enter}{/Shift}2行目");
+    expect(box).toHaveValue("1行目\n2行目");
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await userEvent.type(box, "{Enter}");
+    expect(await screen.findByText("回答")).toBeInTheDocument();
+    const [, init] = (fetchMock.mock.calls[0] as unknown[]) as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).messages).toEqual([{ role: "user", content: "1行目\n2行目" }]);
+    expect(box).toHaveValue("");
   });
 
   it("チャットが失敗したらエラーを表示し、質問を入力欄に戻す", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { ChatTurn } from "@/lib/ai/types";
 import type { Review } from "@/types/portfolio";
 import { Markdown } from "./Markdown";
@@ -118,6 +118,13 @@ export function AiPanel({ reviews, onReviewsChange }: Props) {
     });
   }
 
+  /** Enter で送信、Shift+Enter で改行。日本語の変換を確定する Enter では送信しない */
+  function handleQuestionKey(e: ReactKeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    e.currentTarget.form?.requestSubmit();
+  }
+
   const [latest, ...older] = reviews;
 
   return (
@@ -233,7 +240,7 @@ export function AiPanel({ reviews, onReviewsChange }: Props) {
               <li
                 key={i}
                 data-role={t.role}
-                className={`shrink-0 max-w-[90%] px-3.5 py-2.5 text-sm leading-relaxed ${
+                className={`max-w-[90%] shrink-0 wrap-anywhere px-3.5 py-2.5 text-sm leading-relaxed ${
                   t.role === "user"
                     ? "self-end whitespace-pre-wrap rounded-xl rounded-br-sm bg-accent-soft"
                     : "self-start rounded-xl rounded-bl-sm bg-zinc-100"
@@ -244,11 +251,14 @@ export function AiPanel({ reviews, onReviewsChange }: Props) {
             ))}
           </ul>
         )}
-        <form onSubmit={sendChat} className="flex gap-2">
-          <input
-            className="h-11 min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 text-sm"
+        <form onSubmit={sendChat} className="flex items-end gap-2">
+          {/* 打った文が隠れないよう、内容に合わせて縦に広げる(field-sizing 非対応のブラウザでは2行で固定) */}
+          <textarea
+            rows={2}
+            className="field-sizing-content max-h-60 min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-zinc-300 px-3 py-2.5 text-sm"
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleQuestionKey}
             placeholder="例: 業種の偏りで気をつけることは?"
             aria-label="質問"
             maxLength={4000}
@@ -257,7 +267,7 @@ export function AiPanel({ reviews, onReviewsChange }: Props) {
             {busy === "chat" ? "回答中…" : "送信"}
           </button>
         </form>
-        <p className="text-xs text-muted">会話は保存されません。</p>
+        <p className="text-xs text-muted">Enter で送信、Shift+Enter で改行。会話は保存されません。</p>
       </div>
 
       {reading && (
