@@ -12,6 +12,8 @@ const holdings: Holding[] = [
     costPrice: 2000,
     currentPrice: 3000, // 評価 900,000 / 取得 600,000
     priceUpdatedAt: "",
+    annualDividend: 77,
+    dividendForecast: 88,
   },
   {
     id: "secret-id-2",
@@ -70,10 +72,14 @@ describe("renderMaskedPortfolio(送信テキスト)", () => {
     "100000",
     "300", // 株数
     "3000", // 単価
+    "77", // 1株配当(実績)
+    "88", // 1株配当(予想)
+    "26400", // 予想配当の金額
+    "26,400",
     "secret-id",
   ];
 
-  it.each([true, false])("revealNames=%s でも金額・数量・単価・id を含まない", (revealNames) => {
+  it.each([true, false])("revealNames=%s でも金額・数量・単価・配当・id を含まない", (revealNames) => {
     const text = renderMaskedPortfolio(maskPortfolio(holdings, snapshots, "2026-11-23", { revealNames }));
     for (const s of sensitive) {
       // 日付や割合の一部として偶然一致しないよう、数字の境界で判定する

@@ -2,9 +2,11 @@ import {
   addReview,
   changeSincePrevious,
   createHolding,
+  expectedDividend,
   marketValue,
   parsePortfolioData,
   summarize,
+  summarizeDividends,
   takeSnapshot,
   upsertSnapshot,
 } from "./portfolio";
@@ -34,6 +36,46 @@ describe("marketValue", () => {
     expect(marketValue(holding({ assetClass: "fund", quantity: 500000, currentPrice: 20000 }))).toBe(
       1000000,
     );
+  });
+});
+
+describe("expectedDividend", () => {
+  it("手入力の予想を実績より優先し、0(無配)も有効な予想として扱う", () => {
+    expect(expectedDividend(holding({ annualDividend: 95 }))).toBe(9500);
+    expect(expectedDividend(holding({ annualDividend: 95, dividendForecast: 100 }))).toBe(10000);
+    expect(expectedDividend(holding({ annualDividend: 95, dividendForecast: 0 }))).toBe(0);
+  });
+
+  it("投資信託は1万口あたりで計算し、未取得や現金は null", () => {
+    expect(expectedDividend(holding({ assetClass: "fund", quantity: 500000, dividendForecast: 120 }))).toBe(6000);
+    expect(expectedDividend(holding({}))).toBeNull();
+    expect(expectedDividend(holding({ assetClass: "cash", annualDividend: 1 }))).toBeNull();
+  });
+});
+
+describe("summarizeDividends", () => {
+  it("合計と、配当が分かる銘柄だけの利回りを出し、日本株の未取得を数える", () => {
+    const s = summarizeDividends([
+      holding({ annualDividend: 100 }), // 配当 10,000 / 評価 250,000
+      holding({ id: "b", currentPrice: 0, annualDividend: 10 }), // 配当 1,000。現在値なしは利回りから除く
+      holding({ id: "c" }),
+      holding({ id: "d", assetClass: "fund" }),
+    ]);
+    expect(s).toEqual({ total: 11000, yieldRate: 0.04, knownCount: 2, missingCount: 1 });
+  });
+
+  it("保有がなくても 0 除算しない", () => {
+    expect(summarizeDividends([])).toEqual({ total: 0, yieldRate: null, knownCount: 0, missingCount: 0 });
+  });
+});
+
+describe("配当の保存", () => {
+  it("読み込み時に配当を残し、不正な値は未設定として扱う", () => {
+    const { holdings } = parsePortfolioData({
+      holdings: [holding({ annualDividend: 95, dividendForecast: 0 }), { ...holding({ id: "b" }), annualDividend: -1, dividendForecast: "x" }],
+    });
+    expect(holdings[0]).toMatchObject({ annualDividend: 95, dividendForecast: 0 });
+    expect(holdings[1]).toEqual(holding({ id: "b" }));
   });
 });
 

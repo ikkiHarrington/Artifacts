@@ -10,7 +10,7 @@ import { HistoryChart } from "./HistoryChart";
 import { HoldingForm } from "./HoldingForm";
 import { HoldingsTable } from "./HoldingsTable";
 import { jstDate, percent, yen } from "@/lib/text/format";
-import { changeSincePrevious, summarize } from "@/lib/data/portfolio";
+import { changeSincePrevious, summarize, summarizeDividends } from "@/lib/data/portfolio";
 import { panelClass, pnlTextClass, primaryButton, secondaryButton } from "./ui";
 import type { Holding, PortfolioData } from "@/types/portfolio";
 
@@ -55,6 +55,7 @@ export function Dashboard() {
   }, [drawer, editing]);
 
   const summary = useMemo(() => summarize(data?.holdings ?? []), [data]);
+  const dividends = useMemo(() => summarizeDividends(data?.holdings ?? []), [data]);
   const change = useMemo(
     () => (data ? changeSincePrevious(data.snapshots, summary.totalValue, jstDate(new Date())) : null),
     [data, summary.totalValue],
@@ -206,6 +207,20 @@ export function Dashboard() {
               />
             ) : (
               <StatCard label="前回の記録から" value="—" sub="記録が2日分たまると表示" />
+            )}
+            {dividends.knownCount > 0 ? (
+              <StatCard
+                label="予想配当(年間・税引前)"
+                value={yen(dividends.total)}
+                sub={[
+                  dividends.yieldRate !== null && `利回り ${percent(dividends.yieldRate)}`,
+                  dividends.missingCount > 0 && `未取得 ${dividends.missingCount} 件`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
+            ) : (
+              <StatCard label="予想配当(年間・税引前)" value="—" sub="日本株の価格を更新すると表示" />
             )}
           </section>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { percent, yen } from "@/lib/text/format";
-import type { HoldingRow } from "@/lib/data/portfolio";
+import { expectedDividend, type HoldingRow } from "@/lib/data/portfolio";
 import { ASSET_CLASS_LABELS, type Holding } from "@/types/portfolio";
 import { pnlTextClass } from "./ui";
 
@@ -21,13 +21,14 @@ export function HoldingsTable({ rows, onEdit, onDelete }: Props) {
   }
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] border-collapse text-sm">
+      <table className="w-full min-w-[740px] border-collapse text-sm">
         <thead className="text-left text-xs text-muted">
           <tr>
             <th className={th}>銘柄</th>
             <th className={`${th} text-right`}>評価額</th>
             <th className={`${th} text-right`}>比率</th>
             <th className={`${th} text-right`}>損益</th>
+            <th className={`${th} text-right`}>予想配当(年)</th>
             <th className={`${th} text-right`}>価格更新</th>
             <th className={th}>
               <span className="sr-only">操作</span>
@@ -37,6 +38,7 @@ export function HoldingsTable({ rows, onEdit, onDelete }: Props) {
         <tbody>
           {rows.map(({ holding: h, value, pnl, pnlRate, weight }) => {
             const noPrice = h.currentPrice === 0;
+            const dividend = expectedDividend(h);
             return (
               <tr key={h.id}>
                 <td className={td}>
@@ -58,6 +60,19 @@ export function HoldingsTable({ rows, onEdit, onDelete }: Props) {
                     </>
                   )}
                 </td>
+                <td className={`${td} text-right tabular-nums`}>
+                  {dividend === null ? (
+                    "-"
+                  ) : (
+                    <>
+                      {yen(dividend)}
+                      <span className="block text-xs text-muted">
+                        {value > 0 && `${percent(dividend / value)} · `}
+                        {h.dividendForecast === undefined ? "実績" : "手入力"}
+                      </span>
+                    </>
+                  )}
+                </td>
                 <td className={`${td} text-right text-xs text-muted`}>
                   {h.priceUpdatedAt ? new Date(h.priceUpdatedAt).toLocaleDateString("ja-JP") : "手入力"}
                 </td>
@@ -74,6 +89,9 @@ export function HoldingsTable({ rows, onEdit, onDelete }: Props) {
           })}
         </tbody>
       </table>
+      <p className="mt-2 text-xs text-muted">
+        予想配当は税引前の見込みです。「実績」は過去1年の配当が今後も続くと仮定した額、「手入力」は編集で入力した予想です。
+      </p>
     </div>
   );
 }

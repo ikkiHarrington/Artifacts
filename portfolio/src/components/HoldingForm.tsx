@@ -20,11 +20,21 @@ interface Fields {
   quantity: string;
   costPrice: string;
   currentPrice: string;
+  dividendForecast: string;
 }
 
 function toFields(h?: Holding): Fields {
   if (!h) {
-    return { assetClass: "jp_stock", code: "", name: "", sector: "", quantity: "", costPrice: "", currentPrice: "" };
+    return {
+      assetClass: "jp_stock",
+      code: "",
+      name: "",
+      sector: "",
+      quantity: "",
+      costPrice: "",
+      currentPrice: "",
+      dividendForecast: "",
+    };
   }
   const num = (n: number) => (n === 0 ? "" : String(n));
   return {
@@ -35,6 +45,8 @@ function toFields(h?: Holding): Fields {
     quantity: num(h.quantity),
     costPrice: num(h.costPrice),
     currentPrice: num(h.currentPrice),
+    // 0 は「無配の予想」という意味を持つので、空欄にしない
+    dividendForecast: h.dividendForecast === undefined ? "" : String(h.dividendForecast),
   };
 }
 
@@ -61,11 +73,20 @@ export function HoldingForm({ initial, onSubmit, onCancel }: Props) {
         priceUpdatedAt: initial?.priceUpdatedAt ?? "",
         // 取り込んだ保有を編集しても、次回の取り込みで入れ替え対象になるよう取り込み元を残す
         source: initial?.source,
+        // 別の銘柄に変えたときは、前の銘柄の配当実績を引き継がない
+        annualDividend:
+          initial?.assetClass === fields.assetClass && initial.code === fields.code.trim()
+            ? initial.annualDividend
+            : undefined,
       },
       initial?.id ?? crypto.randomUUID(),
     );
     if (!h || (!isAmountOnly && h.quantity === 0)) {
       setError("名称と、0 以上の数値を入力してください");
+      return;
+    }
+    if (!isAmountOnly && fields.dividendForecast.trim() !== "" && h.dividendForecast === undefined) {
+      setError("予想配当は 0 以上の数値で入力してください");
       return;
     }
     setError("");
@@ -119,6 +140,18 @@ export function HoldingForm({ initial, onSubmit, onCancel }: Props) {
         {isAmountOnly ? "金額" : isFund ? "基準価額" : "現在値(空欄なら価格更新で取得)"}
         <input className={inputClass} inputMode="decimal" value={fields.currentPrice} onChange={(e) => set("currentPrice", e.target.value)} />
       </label>
+      {!isAmountOnly && (
+        <label className="text-xs text-muted">
+          {isFund ? "年間の予想分配金(1万口あたり)" : "1株の年間予想配当(任意)"}
+          <input
+            className={inputClass}
+            inputMode="decimal"
+            value={fields.dividendForecast}
+            onChange={(e) => set("dividendForecast", e.target.value)}
+            placeholder={isFund ? "" : "空欄なら過去1年の実績"}
+          />
+        </label>
+      )}
       <div className="col-span-2 flex items-end gap-2 md:col-span-1">
         <button type="submit" className={darkButton}>
           {initial ? "更新" : "追加"}

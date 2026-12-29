@@ -17,6 +17,51 @@ export function costBasis(h: Holding): number {
   return (h.quantity * h.costPrice) / PRICE_UNITS[h.assetClass];
 }
 
+/**
+ * 年間の予想配当(円・税引前)。手入力の予想があればそれを、なければ過去1年の実績を使う。
+ * どちらもない、または金額だけで管理する資産なら null(無配の 0 と区別する)
+ */
+export function expectedDividend(h: Holding): number | null {
+  if (h.assetClass !== "jp_stock" && h.assetClass !== "fund") return null;
+  const perUnit = h.dividendForecast ?? h.annualDividend;
+  return perUnit === undefined ? null : (h.quantity * perUnit) / PRICE_UNITS[h.assetClass];
+}
+
+export interface DividendSummary {
+  /** 予想配当の合計(円・税引前) */
+  total: number;
+  /** 予想配当が分かる銘柄の評価額に対する利回り。評価額がなければ null */
+  yieldRate: number | null;
+  /** 予想配当が分かる銘柄の数 */
+  knownCount: number;
+  /** 日本株のうち、予想配当が分からない銘柄の数 */
+  missingCount: number;
+}
+
+export function summarizeDividends(holdings: Holding[]): DividendSummary {
+  let total = 0;
+  // 現在値が未取得の銘柄を混ぜると利回りが高く出るため、利回りは現在値のある銘柄だけで計算する
+  let pricedDividend = 0;
+  let pricedValue = 0;
+  let knownCount = 0;
+  let missingCount = 0;
+  for (const h of holdings) {
+    const dividend = expectedDividend(h);
+    if (dividend === null) {
+      if (h.assetClass === "jp_stock") missingCount++;
+      continue;
+    }
+    knownCount++;
+    total += dividend;
+    const value = marketValue(h);
+    if (value > 0) {
+      pricedDividend += dividend;
+      pricedValue += value;
+    }
+  }
+  return { total, yieldRate: pricedValue > 0 ? pricedDividend / pricedValue : null, knownCount, missingCount };
+}
+
 function ratio(numerator: number, denominator: number): number {
   return denominator === 0 ? 0 : numerator / denominator;
 }
@@ -94,6 +139,8 @@ export interface HoldingInput {
   currentPrice: unknown;
   priceUpdatedAt?: unknown;
   source?: unknown;
+  annualDividend?: unknown;
+  dividendForecast?: unknown;
 }
 
 function text(value: unknown): string {
@@ -132,7 +179,16 @@ export function createHolding(input: HoldingInput, id: string): Holding | null {
     return { ...base, quantity: 1, costPrice: costPrice || amount, currentPrice: amount };
   }
 
-  return { ...base, quantity, costPrice, currentPrice };
+  const annualDividend = nonNegative(input.annualDividend);
+  const dividendForecast = nonNegative(input.dividendForecast);
+  return {
+    ...base,
+    quantity,
+    costPrice,
+    currentPrice,
+    ...(annualDividend !== null ? { annualDividend } : {}),
+    ...(dividendForecast !== null ? { dividendForecast } : {}),
+  };
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

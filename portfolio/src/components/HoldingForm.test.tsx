@@ -58,4 +58,37 @@ describe("HoldingForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "更新" }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ id: "x1", quantity: 100000, currentPrice: 21000 }));
   });
+
+  describe("予想配当", () => {
+    const stock = {
+      id: "x2", assetClass: "jp_stock" as const, code: "7203", name: "トヨタ", sector: "",
+      quantity: 100, costPrice: 2000, currentPrice: 2500, priceUpdatedAt: "", annualDividend: 95,
+    };
+
+    it("手入力の予想を保存し、取得済みの実績も残す", async () => {
+      const onSubmit = vi.fn();
+      render(<HoldingForm initial={stock} onSubmit={onSubmit} />);
+      await userEvent.type(screen.getByLabelText("1株の年間予想配当(任意)"), "100");
+      await userEvent.click(screen.getByRole("button", { name: "更新" }));
+      expect(onSubmit).toHaveBeenCalledWith({ ...stock, dividendForecast: 100 });
+    });
+
+    it("銘柄コードを変えたら、前の銘柄の実績は引き継がない", async () => {
+      const onSubmit = vi.fn();
+      render(<HoldingForm initial={stock} onSubmit={onSubmit} />);
+      await userEvent.clear(screen.getByLabelText("銘柄コード"));
+      await userEvent.type(screen.getByLabelText("銘柄コード"), "8058");
+      await userEvent.click(screen.getByRole("button", { name: "更新" }));
+      expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("annualDividend");
+    });
+
+    it("数値でなければエラーを表示して送信しない", async () => {
+      const onSubmit = vi.fn();
+      render(<HoldingForm initial={stock} onSubmit={onSubmit} />);
+      await userEvent.type(screen.getByLabelText("1株の年間予想配当(任意)"), "abc");
+      await userEvent.click(screen.getByRole("button", { name: "更新" }));
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert")).toHaveTextContent("予想配当");
+    });
+  });
 });

@@ -41,6 +41,10 @@ export interface Holding {
   priceUpdatedAt: string;
   /** 取り込み元(例: "rakuten")。手入力なら付けない。再取り込みのときに入れ替える対象を見分ける */
   source?: string;
+  /** 過去1年の配当実績の合計(PRICE_UNITS あたり・税引前)。価格更新で取得する。未取得なら付けない */
+  annualDividend?: number;
+  /** 手入力の年間予想配当(PRICE_UNITS あたり・税引前)。あれば実績より優先する。0 は無配の予想 */
+  dividendForecast?: number;
 }
 
 /** 定期見直しのための時点の記録 */

@@ -107,8 +107,8 @@ describe("applyImport", () => {
     priceUpdatedAt: "",
   };
 
-  it("前回の取り込み分だけ入れ替え、手入力は残し、id と業種を引き継ぐ", () => {
-    const first = parseRakutenCsv(CSV, now, ids()).holdings.map((h) => (h.code === "9999" ? { ...h, sector: "機械" } : h));
+  it("前回の取り込み分だけ入れ替え、手入力は残し、id・業種・配当を引き継ぐ", () => {
+    const first = parseRakutenCsv(CSV, now, ids()).holdings.map((h) => (h.code === "9999" ? { ...h, sector: "機械", annualDividend: 30, dividendForecast: 40 } : h));
     const existing = [manual, ...first];
     const second = parseRakutenCsv(CSV.replace("新興テスト", "別の銘柄").replace("123A", "456B"), now, () => "new");
 
@@ -117,7 +117,7 @@ describe("applyImport", () => {
     expect(next[0]).toBe(manual);
     const stock = next.find((h) => h.code === "9999")!;
     expect(stock.id).toBe(first.find((h) => h.code === "9999")!.id);
-    expect(stock.sector).toBe("機械");
+    expect(stock).toMatchObject({ sector: "機械", annualDividend: 30, dividendForecast: 40 });
     expect(next.some((h) => h.code === "123A")).toBe(false); // 売却済みは消える
     expect(next.find((h) => h.code === "456B")?.id).toBe("new");
     expect(next).toHaveLength(1 + 6);

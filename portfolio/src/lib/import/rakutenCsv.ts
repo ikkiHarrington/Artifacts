@@ -171,14 +171,21 @@ export function parseRakutenCsv(text: string, now: Date, newId: () => string): I
 /**
  * 取り込み結果を既存の保有に反映する。
  * 前回取り込んだ楽天証券の保有だけを入れ替え、手入力の保有は残す。
- * 同じ銘柄が前回もあれば、id と業種(CSV にない項目)を引き継ぐ。
+ * 同じ銘柄が前回もあれば、id・業種・配当(CSV にない項目)を引き継ぐ。
  */
 export function applyImport(existing: Holding[], imported: Holding[]): Holding[] {
   const previous = new Map(existing.filter((h) => h.source === RAKUTEN_SOURCE).map((h) => [holdingKey(h), h]));
   const kept = existing.filter((h) => h.source !== RAKUTEN_SOURCE);
   const next = imported.map((h) => {
     const prev = previous.get(holdingKey(h));
-    return prev ? { ...h, id: prev.id, sector: h.sector || prev.sector } : h;
+    if (!prev) return h;
+    return {
+      ...h,
+      id: prev.id,
+      sector: h.sector || prev.sector,
+      ...(prev.annualDividend !== undefined ? { annualDividend: prev.annualDividend } : {}),
+      ...(prev.dividendForecast !== undefined ? { dividendForecast: prev.dividendForecast } : {}),
+    };
   });
   return [...kept, ...next];
 }
