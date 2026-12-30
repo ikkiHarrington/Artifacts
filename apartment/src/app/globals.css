@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+/* 画面デザイン(画面案 A-4)の配色。docs/SPEC.md の「見た目」と合わせる */
+@theme {
+  --color-accent: #7a1f3d;
+  --color-accent-hover: #5f162e;
+  --color-ink: #111318;
+  --color-muted: #5c606b;
+  --color-ground: #f1f2f4;
+  --color-block: #dfe1e5;
+  --color-picked: #e3e5ea;
+  --color-line: #d9dbe0;
+  --color-line-strong: #8b8f99;
+  --color-slot: #c3c6cd;
+  --color-notice: #f3d9a4;
+  --color-notice-soft: #f7ebd2;
+  --color-notice-ink: #3a2400;
+  --color-danger: #a33b00;
+}
+
+body {
+  font-family: var(--font-zen), "Yu Gothic UI", Meiryo, sans-serif;
+}
+
+/* 貸さない区画(来客用・使用停止) */
+.hatched {
+  background: repeating-linear-gradient(135deg, #e4e6ea 0 6px, #eff0f2 6px 12px);
+}
+
+:where(button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #f29a1f;
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
