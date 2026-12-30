@@ -1,13 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useParkings } from "@/hooks/useParkings";
+import { useProperties } from "@/hooks/useProperties";
+import { parkingsOf, residentsById } from "@/lib/link";
+import type { Apartment } from "@/types/apartment";
+import type { ParkingLot } from "@/types/parking";
+import { PROPERTY_KIND_LABELS, type PropertyKind } from "@/types/property";
+import { ApartmentView } from "./ApartmentView";
 import { LotView } from "./LotView";
 import { Field, inputClass, primaryButton, secondaryButton } from "./ui";
 
-export function ParkingApp() {
-  const { list, error, reload, update, create } = useParkings();
-  const [file, setFile] = useState<string | null>(null);
+export function PropertyApp() {
+  const { list, error, reload, update, create } = useProperties();
+  const [open, setOpen] = useState<{ file: string; spaceId: string | null } | null>(null);
+  const [kind, setKind] = useState<PropertyKind>("parking");
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const dirty = useRef(false);
@@ -30,15 +36,16 @@ export function ParkingApp() {
     return true;
   };
 
-  const lots = list?.lots ?? [];
-  const current = lots.find((l) => l.file === file) ?? lots[0];
-  const showForm = list !== null && (adding || lots.length === 0);
+  const files = list?.files ?? [];
+  const residents = residentsById(files);
+  const current = files.find((f) => f.file === open?.file) ?? files[0];
+  const showForm = list !== null && (adding || files.length === 0);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const made = await create(name);
+    const made = await create(kind, name);
     if (!made) return;
-    setFile(made);
+    setOpen({ file: made, spaceId: null });
     setName("");
     setAdding(false);
   }
@@ -48,8 +55,8 @@ export function ParkingApp() {
   return (
     <>
       <header className="border-b border-line px-4 sm:px-8">
-        <nav aria-label="駐車場" className="flex flex-wrap">
-          {lots.map((l) => {
+        <nav aria-label="物件" className="flex flex-wrap">
+          {files.map((l) => {
             const on = !showForm && l === current;
             return (
               <button
@@ -59,7 +66,7 @@ export function ParkingApp() {
                 className={tab(on)}
                 onClick={() => {
                   if (on || !canLeave()) return;
-                  setFile(l.file);
+                  setOpen({ file: l.file, spaceId: null });
                   setAdding(false);
                 }}
               >
@@ -69,7 +76,7 @@ export function ParkingApp() {
           })}
           {list && (
             <button type="button" className={tab(showForm)} onClick={() => !showForm && canLeave() && setAdding(true)}>
-              + 駐車場を追加
+              + 物件を追加
             </button>
           )}
         </nav>
@@ -98,15 +105,24 @@ export function ParkingApp() {
         {!list && !error && <p className="text-muted">読み込んでいます…</p>}
         {showForm ? (
           <form onSubmit={submit} className="flex max-w-md flex-col gap-4">
-            <h1 className="text-2xl font-bold">駐車場を追加</h1>
-            <Field label="駐車場の名前" required>
+            <h1 className="text-2xl font-bold">物件を追加</h1>
+            <fieldset className="flex gap-x-5 text-[15px]">
+              <legend className="text-sm text-muted">種類</legend>
+              {(["parking", "apartment"] as const).map((k) => (
+                <label key={k} className="flex min-h-11 items-center gap-2">
+                  <input type="radio" name="kind" className="size-4 accent-accent" checked={kind === k} onChange={() => setKind(k)} />
+                  {PROPERTY_KIND_LABELS[k]}
+                </label>
+              ))}
+            </fieldset>
+            <Field label={`${PROPERTY_KIND_LABELS[kind]}の名前`} required>
               <input required className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
             <div className="flex gap-2">
               <button type="submit" className={primaryButton} disabled={!name.trim()}>
                 追加
               </button>
-              {lots.length > 0 && (
+              {files.length > 0 && (
                 <button type="button" className={secondaryButton} onClick={() => setAdding(false)}>
                   やめる
                 </button>
@@ -115,16 +131,30 @@ export function ParkingApp() {
           </form>
         ) : (
           list &&
-          current && (
+          current &&
+          (current.data.format === "parking" ? (
             <LotView
-              key={current.file}
+              key={`${current.file} ${open?.spaceId ?? ""}`}
               lot={current.data}
+              residents={residents}
               today={list.today}
-              onChange={(change) => update(current.file, change)}
+              initialId={open?.spaceId ?? null}
+              onChange={(change) => update<ParkingLot>(current.file, change)}
               onDirty={setDirty}
               canLeave={canLeave}
             />
-          )
+          ) : (
+            <ApartmentView
+              key={current.file}
+              apartment={current.data}
+              today={list.today}
+              parkingsOf={(leaseId) => parkingsOf(leaseId, files)}
+              onChange={(change) => update<Apartment>(current.file, change)}
+              onDirty={setDirty}
+              canLeave={canLeave}
+              onOpenParking={(file, spaceId) => canLeave() && setOpen({ file, spaceId })}
+            />
+          ))
         )}
       </main>
     </>

@@ -1,5 +1,5 @@
 import { boxesOverlap, checkLayout, parseLabels, rowOfSpaces, snap } from "./layout";
-import { contract, lot, space } from "./parking.fixture";
+import { contract, lot, space } from "./fixture";
 
 describe("parseLabels", () => {
   it("欠番のある並びを書ける", () => expect(parseLabels("23, 25-27, 30")).toEqual(["23", "25", "26", "27", "30"]));

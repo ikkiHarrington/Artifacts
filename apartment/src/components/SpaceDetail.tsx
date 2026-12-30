@@ -1,27 +1,31 @@
 import { useState } from "react";
 import { addDays, formatDate } from "@/lib/date";
-import { putContract, removeContract, validateContract } from "@/lib/parking";
+import type { Resident } from "@/lib/link";
+import { validateContract } from "@/lib/parking";
+import { putContract, removeContract } from "@/lib/tenancy";
 import type { Contract, ParkingLot } from "@/types/parking";
 import { CarIcon } from "./CarIcon";
 import { CarPicker } from "./CarPicker";
 import { ContractForm } from "./ContractForm";
-import { Field, formatYen, inputClass, primaryButton, secondaryButton } from "./ui";
+import { DetailRows, EndForm, Remark, RenewalRemark, TenancyList } from "./tenancy";
+import { formatYen, primaryButton, secondaryButton } from "./ui";
 import { carLabel, renterLabel, spaceName, type SpaceView } from "./view";
 
-type Mode = { kind: "view" } | { kind: "form"; contract: Contract; isNew: boolean } | { kind: "end"; date: string; error: string } | { kind: "car" };
+type Mode = { kind: "view" } | { kind: "form"; contract: Contract; isNew: boolean } | { kind: "end" } | { kind: "car" };
 
 interface Props {
   view: SpaceView;
   lot: ParkingLot;
+  residents: Map<string, Resident>;
   today: string;
   onChange: (change: (lot: ParkingLot) => ParkingLot) => Promise<boolean>;
   /** 保存していない入力があるかを知らせる */
   onDirty: (dirty: boolean) => void;
 }
 
-const period = (c: Contract) => `${formatDate(c.startDate)}〜${c.endDate && formatDate(c.endDate)}`;
+const historyNote = (c: Contract) => [renterLabel(c), carLabel(c)].filter(Boolean).join(" / ");
 
-export function SpaceDetail({ view, lot, today, onChange, onDirty }: Props) {
+export function SpaceDetail({ view, lot, residents, today, onChange, onDirty }: Props) {
   const { space, status, current, upcoming, past } = view;
   const [mode, setMode] = useState<Mode>({ kind: "view" });
 
@@ -41,6 +45,7 @@ export function SpaceDetail({ view, lot, today, onChange, onDirty }: Props) {
       name: "",
       renter: "external",
       room: "",
+      leaseId: "",
       phone: "",
       email: "",
       startDate: after,
@@ -52,16 +57,6 @@ export function SpaceDetail({ view, lot, today, onChange, onDirty }: Props) {
     };
     setMode({ kind: "form", contract, isNew: true });
   };
-
-  function submitEnd(e: React.FormEvent) {
-    e.preventDefault();
-    if (mode.kind !== "end" || !current) return;
-    const next = { ...current, endDate: mode.date };
-    const errors = validateContract(next, lot);
-    const error = !mode.date ? "解約日を入力してください" : (errors.endDate ?? errors.startDate ?? "");
-    if (error) setMode({ ...mode, error });
-    else void save((l) => putContract(l, next));
-  }
 
   const rows: [string, React.ReactNode][] = current
     ? [
@@ -91,6 +86,8 @@ export function SpaceDetail({ view, lot, today, onChange, onDirty }: Props) {
           title={mode.isNew ? "契約を登録" : "契約を編集"}
           initial={mode.contract}
           lot={lot}
+          residents={residents}
+          today={today}
           onDirty={() => onDirty(true)}
           onSave={(c) => save((l) => putContract(l, c))}
           onDelete={mode.isNew ? undefined : () => void save((l) => removeContract(l, mode.contract.id))}
@@ -99,24 +96,12 @@ export function SpaceDetail({ view, lot, today, onChange, onDirty }: Props) {
       ) : (
         <>
           {space.memo && <p className="text-[15px] whitespace-pre-wrap">{space.memo}</p>}
-          {view.notice === "要更新" && current && (
-            <p className="bg-notice-soft px-3 py-2.5 text-sm">
-              {current.termEndDate < today ? "契約満了日を過ぎています。" : "契約満了まで60日以内です。"}更新するときは、契約を編集して満了日を新しくしてください。
-            </p>
-          )}
+          {view.notice === "退去済" && <Remark>アパートは退去済みですが、駐車場の契約が続いています。駐車場も終わるなら、解約を登録してください。</Remark>}
+          {view.notice === "要更新" && current && <RenewalRemark termEndDate={current.termEndDate} today={today} />}
 
           {status === "used" && current && (
             <>
-              <dl className="grid grid-cols-[84px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[15px]">
-                {rows
-                  .filter(([, v]) => v)
-                  .map(([k, v]) => (
-                    <div key={k} className="contents">
-                      <dt className="text-muted">{k}</dt>
-                      <dd className="break-words whitespace-pre-wrap">{v}</dd>
-                    </div>
-                  ))}
-              </dl>
+              <DetailRows rows={rows} />
               <div className="flex flex-col gap-3 border-y border-line py-3.5">
                 <div className="flex items-center gap-3.5">
                   {current.car.type && current.car.color && <CarIcon type={current.car.type} color={current.car.color} width={96} />}
@@ -143,35 +128,24 @@ export function SpaceDetail({ view, lot, today, onChange, onDirty }: Props) {
                 )}
               </div>
               {mode.kind === "end" ? (
-                <form noValidate onSubmit={submitEnd} className="flex flex-col gap-3" aria-label="解約を登録">
-                  <Field label="解約日(この日まで使用中)" required error={mode.error}>
-                    <input
-                      type="date"
-                      required
-                      max="9999-12-31"
-                      className={inputClass}
-                      value={mode.date}
-                      onChange={(e) => {
-                        setMode({ kind: "end", date: e.target.value, error: "" });
-                        onDirty(true);
-                      }}
-                    />
-                  </Field>
-                  <div className="flex gap-2">
-                    <button type="submit" className={primaryButton}>
-                      解約日を保存
-                    </button>
-                    <button type="button" className={secondaryButton} onClick={close}>
-                      やめる
-                    </button>
-                  </div>
-                </form>
+                <EndForm
+                  word="解約"
+                  until="使用中"
+                  initial={current.endDate || today}
+                  validate={(endDate) => {
+                    const e = validateContract({ ...current, endDate }, lot);
+                    return e.endDate ?? e.startDate ?? "";
+                  }}
+                  onDirty={() => onDirty(true)}
+                  onSave={(endDate) => void save((l) => putContract(l, { ...current, endDate }))}
+                  onCancel={close}
+                />
               ) : (
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className={secondaryButton} onClick={() => edit(current)}>
                     契約を編集
                   </button>
-                  <button type="button" className={secondaryButton} onClick={() => setMode({ kind: "end", date: current.endDate || today, error: "" })}>
+                  <button type="button" className={secondaryButton} onClick={() => setMode({ kind: "end" })}>
                     {current.endDate ? "解約日を変える" : "解約を登録"}
                   </button>
                 </div>
@@ -189,7 +163,7 @@ export function SpaceDetail({ view, lot, today, onChange, onDirty }: Props) {
           {upcoming.length > 0 && (
             <div className="text-[15px]">
               <h3 className="font-bold">これからの契約</h3>
-              <ContractList items={upcoming} onEdit={edit} />
+              <TenancyList items={upcoming} note={historyNote} onEdit={edit} />
             </div>
           )}
           {space.kind === "rent" && upcoming.length === 0 && (!current || current.endDate) && (
@@ -199,31 +173,10 @@ export function SpaceDetail({ view, lot, today, onChange, onDirty }: Props) {
           )}
           <div className="text-[15px]">
             <h3 className="font-bold">過去の利用者</h3>
-            {past.length ? <ContractList items={past} onEdit={edit} /> : <p className="text-muted">なし</p>}
+            {past.length ? <TenancyList items={past} note={historyNote} onEdit={edit} /> : <p className="text-muted">なし</p>}
           </div>
         </>
       )}
     </section>
-  );
-}
-
-function ContractList({ items, onEdit }: { items: Contract[]; onEdit: (c: Contract) => void }) {
-  return (
-    <ul>
-      {items.map((c) => (
-        <li key={c.id} className="flex items-center justify-between gap-3 border-b border-line py-1.5">
-          <span className="min-w-0 break-words">
-            <b>{c.name}</b>({renterLabel(c)})
-            <span className="block text-sm text-muted">
-              {period(c)}
-              {carLabel(c) && ` / ${carLabel(c)}`}
-            </span>
-          </span>
-          <button type="button" className="min-h-11 shrink-0 text-sm underline" aria-label={`${c.name}さんの契約を見る・直す`} onClick={() => onEdit(c)}>
-            見る・直す
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }

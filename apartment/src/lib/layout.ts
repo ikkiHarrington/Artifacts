@@ -1,4 +1,5 @@
 import { spaceState } from "./parking";
+import { duplicateLabel } from "./tenancy";
 import type { Box, ParkingLot, Space } from "@/types/parking";
 
 /** 配置の編集で位置と大きさをそろえる単位 */
@@ -34,10 +35,10 @@ export function parseLabels(input: string): string[] {
     }
     const [from, to] = [Number(m[1]), Number(m[2])];
     const step = from <= to ? 1 : -1;
-    if (Math.abs(to - from) >= MAX_BULK) throw new Error(`一度に追加できるのは${MAX_BULK}区画までです`);
+    if (Math.abs(to - from) >= MAX_BULK) throw new Error(`一度に追加できるのは${MAX_BULK}個までです`);
     for (let n = from; n !== to + step; n += step) labels.push(String(n));
   }
-  if (labels.length > MAX_BULK) throw new Error(`一度に追加できるのは${MAX_BULK}区画までです`);
+  if (labels.length > MAX_BULK) throw new Error(`一度に追加できるのは${MAX_BULK}個までです`);
   return labels;
 }
 
@@ -65,8 +66,7 @@ export function checkLayout(before: ParkingLot, after: ParkingLot, today: string
   if (!after.name.trim()) return "駐車場の名前を入力してください";
   if (after.spaces.some((s) => !s.label.trim())) return "番号のない区画があります";
   if (after.landmarks.some((l) => !l.name.trim())) return "名前のない目印があります";
-  const labels = after.spaces.map((s) => s.label.trim());
-  const dup = labels.find((l, i) => labels.indexOf(l) !== i);
+  const dup = duplicateLabel(after.spaces);
   if (dup) return `区画「${dup}」が2つあります`;
   for (const s of before.spaces) {
     const next = after.spaces.find((v) => v.id === s.id);

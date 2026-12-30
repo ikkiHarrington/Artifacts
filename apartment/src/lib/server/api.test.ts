@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { isLocalRequest } from "./api";
 
-const req = (method: string, headers: Record<string, string>) => new Request("http://127.0.0.1:3002/api/parkings", { method, headers });
+const req = (method: string, headers: Record<string, string>) => new Request("http://127.0.0.1:3002/api/properties", { method, headers });
 
 describe("isLocalRequest", () => {
   it("このアプリの画面からの呼び出しを通す", () => {

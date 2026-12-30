@@ -29,7 +29,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-curl -s -o nul "%URL%/api/parkings" >nul 2>nul
+curl -s -o nul "%URL%/api/properties" >nul 2>nul
 if not errorlevel 1 (
   echo すでに起動しています。ブラウザを開きます。
   if not defined APARTMENT_NO_BROWSER start "" "%URL%"
@@ -56,7 +56,7 @@ powershell -NoProfile -Command "Start-Process -FilePath node -ArgumentList 'node
 if errorlevel 1 goto :fail_start
 
 rem 応答が返るまで最大 60 秒待つ
-powershell -NoProfile -Command "for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 '%URL%/api/parkings' | Out-Null; exit 0 } catch { Start-Sleep -Seconds 1 } }; exit 1"
+powershell -NoProfile -Command "for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 '%URL%/api/properties' | Out-Null; exit 0 } catch { Start-Sleep -Seconds 1 } }; exit 1"
 if errorlevel 1 goto :fail_start
 
 echo 起動しました。止めるときは stop-apartment.bat を実行してください。

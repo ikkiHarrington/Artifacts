@@ -43,8 +43,10 @@ export interface Contract {
   spaceId: string;
   name: string;
   renter: Renter;
-  /** 住人の部屋番号(アパートのファイルと結び付けるまでは文字で持つ) */
+  /** 住人の部屋番号 */
   room: string;
+  /** 住人の入居の契約の id。結び付けていなければ空文字。名前・連絡先・部屋番号は入居の契約に合わせる */
+  leaseId: string;
   phone: string;
   email: string;
   /** 日付はすべて YYYY-MM-DD。未設定は空文字 */
@@ -67,16 +69,4 @@ export interface ParkingLot {
   spaces: Space[];
   landmarks: Landmark[];
   contracts: Contract[];
-}
-
-/** 読み込んだファイル。revision は保存時に、ほかで書き換えられていないかを確かめるために使う */
-export interface LoadedLot {
-  file: string;
-  revision: string;
-  data: ParkingLot;
-}
-
-export interface ParkingList {
-  lots: LoadedLot[];
-  errors: { file: string; message: string }[];
 }

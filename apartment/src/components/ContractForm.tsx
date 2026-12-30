@@ -1,13 +1,19 @@
 import { useState } from "react";
+import type { Resident } from "@/lib/link";
 import { validateContract, type ContractErrors } from "@/lib/parking";
+import { hasEnded } from "@/lib/tenancy";
 import type { Contract, ParkingLot } from "@/types/parking";
 import { CarPicker } from "./CarPicker";
-import { dangerButton, Field, inputClass, parseFee, primaryButton, RequiredNote, secondaryButton, textareaClass } from "./ui";
+import { DeleteContract, DetailRows } from "./tenancy";
+import { Field, inputClass, parseFee, primaryButton, RequiredNote, secondaryButton, textareaClass } from "./ui";
+import { roomName } from "./view";
 
 interface Props {
   title: string;
   initial: Contract;
   lot: ParkingLot;
+  residents: Map<string, Resident>;
+  today: string;
   /** 登録済みの契約の編集なら渡す。登録まちがいを消すために使う */
   onDelete?: () => void;
   onDirty: () => void;
@@ -15,16 +21,23 @@ interface Props {
   onCancel: () => void;
 }
 
-export function ContractForm({ title, initial, lot, onDelete, onDirty, onSave, onCancel }: Props) {
+export function ContractForm({ title, initial, lot, residents, today, onDelete, onDirty, onSave, onCancel }: Props) {
   const [c, setC] = useState(initial);
   const [fee, setFee] = useState(initial.fee === null ? "" : String(initial.fee));
   const [errors, setErrors] = useState<ContractErrors>({});
   const [saving, setSaving] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+
+  // 選べるのは、退去していない入居者と、すでに結び付けてある入居者
+  const choices = [...residents.values()].filter((r) => !hasEnded(r.lease, today) || r.lease.id === initial.leaseId);
+  const resident = c.renter === "resident" ? residents.get(c.leaseId) : undefined;
 
   const set = (patch: Partial<Contract>) => {
     setC((v) => ({ ...v, ...patch }));
     onDirty();
+  };
+  const link = (leaseId: string) => {
+    const r = residents.get(leaseId);
+    set(r ? { leaseId, name: r.lease.name, phone: r.lease.phone, email: r.lease.email, room: r.room.label } : { leaseId: "" });
   };
   const setCar = (patch: Partial<Contract["car"]>) => set({ car: { ...c.car, ...patch } });
   const field = (key: "name" | "room" | "phone" | "email", type = "text") => (
@@ -36,7 +49,7 @@ export function ContractForm({ title, initial, lot, onDelete, onDirty, onSave, o
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const next: Contract = { ...c, name: c.name.trim(), room: c.renter === "resident" ? c.room.trim() : "", fee: parseFee(fee) };
+    const next: Contract = { ...c, name: c.name.trim(), room: c.renter === "resident" ? c.room.trim() : "", leaseId: c.renter === "resident" ? c.leaseId : "", fee: parseFee(fee) };
     const found = validateContract(next, lot);
     setErrors(found);
     if (Object.keys(found).length) return;
@@ -49,9 +62,6 @@ export function ContractForm({ title, initial, lot, onDelete, onDirty, onSave, o
     <form aria-label={title} noValidate onSubmit={submit} className="flex flex-col gap-4">
       <h3 className="text-lg font-bold">{title}</h3>
       <RequiredNote />
-      <Field label="契約者名" required error={errors.name}>
-        {field("name")}
-      </Field>
       <fieldset className="flex flex-wrap gap-x-5 text-[15px]">
         <legend className="text-sm text-muted">区分</legend>
         {(["external", "resident"] as const).map((r) => (
@@ -61,9 +71,41 @@ export function ContractForm({ title, initial, lot, onDelete, onDirty, onSave, o
           </label>
         ))}
       </fieldset>
-      {c.renter === "resident" && <Field label="部屋番号">{field("room")}</Field>}
-      <Field label="電話">{field("phone", "tel")}</Field>
-      <Field label="メール">{field("email", "email")}</Field>
+      {c.renter === "resident" && choices.length > 0 && (
+        <Field label="入居者">
+          <select className={inputClass} value={resident ? c.leaseId : ""} onChange={(e) => link(e.target.value)}>
+            <option value="">一覧から選ばない(下に入力する)</option>
+            {choices.map(({ lease, room, apartment }) => (
+              <option key={lease.id} value={lease.id}>
+                {apartment.name} {roomName(room.label)} {lease.name}
+                {hasEnded(lease, today) ? "(退去済)" : ""}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      {resident ? (
+        <div className="flex flex-col gap-2">
+          <DetailRows
+            rows={[
+              ["契約者名", resident.lease.name],
+              ["部屋", roomName(resident.room.label)],
+              ["電話", resident.lease.phone],
+              ["メール", resident.lease.email],
+            ]}
+          />
+          <p className="text-sm text-muted">名前と連絡先は、アパートの契約と同じになります。直すときはアパートの画面で直します。</p>
+        </div>
+      ) : (
+        <>
+          <Field label="契約者名" required error={errors.name}>
+            {field("name")}
+          </Field>
+          {c.renter === "resident" && <Field label="部屋番号">{field("room")}</Field>}
+          <Field label="電話">{field("phone", "tel")}</Field>
+          <Field label="メール">{field("email", "email")}</Field>
+        </>
+      )}
       <Field label="開始日" required error={errors.startDate}>
         {day("startDate")}
       </Field>
@@ -103,24 +145,7 @@ export function ContractForm({ title, initial, lot, onDelete, onDirty, onSave, o
           やめる
         </button>
       </div>
-      {onDelete &&
-        (confirming ? (
-          <div className="flex flex-col gap-2 bg-notice-soft p-3 text-sm">
-            <p>この契約の記録を消します。履歴にも残りません。使い終わっただけなら、消さずに解約日を入れてください。</p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className={dangerButton} onClick={onDelete}>
-                記録を消す
-              </button>
-              <button type="button" className={secondaryButton} onClick={() => setConfirming(false)}>
-                消さない
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" className="min-h-9 self-start text-sm underline" onClick={() => setConfirming(true)}>
-            まちがえて登録した契約を消す
-          </button>
-        ))}
+      {onDelete && <DeleteContract endWord="解約日" onDelete={onDelete} />}
     </form>
   );
 }

@@ -1,5 +1,5 @@
-import { ParkingApp } from "@/components/ParkingApp";
+import { PropertyApp } from "@/components/PropertyApp";
 
 export default function Home() {
-  return <ParkingApp />;
+  return <PropertyApp />;
 }

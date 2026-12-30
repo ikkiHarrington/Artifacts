@@ -1,5 +1,6 @@
-import { checkLot, needsRenewal, overlaps, parseParking, putContract, spaceState, validateContract } from "./parking";
-import { contract, lot, space } from "./parking.fixture";
+import { contract, lot, space } from "./fixture";
+import { checkLot, parseParking, spaceState, validateContract } from "./parking";
+import { needsRenewal, overlaps, putContract } from "./tenancy";
 
 const TODAY = "2026-12-30";
 
