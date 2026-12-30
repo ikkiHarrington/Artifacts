@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { boxesOverlap, checkLayout, extent, GRID, MIN_SIZE, parseLabels, rowOfSpaces, snap } from "@/lib/layout";
 import { SPACE_KIND_LABELS, SPACE_KINDS } from "@/types/parking";
 import type { Box, Landmark, ParkingLot, Space, SpaceKind } from "@/types/parking";
-import { dangerButton, Field, inputClass, parseFee, primaryButton, secondaryButton, textareaClass } from "./ui";
+import { dangerButton, Field, inputClass, parseFee, primaryButton, RequiredNote, secondaryButton, textareaClass } from "./ui";
 
 interface Props {
   lot: ParkingLot;
@@ -144,6 +144,7 @@ export function LayoutEditor({ lot, today, onDirty, onSave, onCancel }: Props) {
           やめる
         </button>
         <p className="text-sm text-muted">ドラッグで移動、右下の角で大きさを変更。矢印キーでも動かせます(Shift+矢印で大きさ)。</p>
+        <RequiredNote />
       </div>
       {error && (
         <p role="alert" className="bg-notice-soft px-3 py-2.5 font-bold text-danger">
@@ -168,8 +169,8 @@ export function LayoutEditor({ lot, today, onDirty, onSave, onCancel }: Props) {
               {space ? (
                 <SpaceFields key={space.id} space={space} onPatch={(p) => patchItem(space.id, p)} />
               ) : (
-                <Field label="名前">
-                  <input className={inputClass} value={landmark!.name} onChange={(e) => patchItem(selected.id, { name: e.target.value })} />
+                <Field label="名前" required>
+                  <input required className={inputClass} value={landmark!.name} onChange={(e) => patchItem(selected.id, { name: e.target.value })} />
                 </Field>
               )}
               <div className="grid grid-cols-2 gap-2">
@@ -221,8 +222,8 @@ export function LayoutEditor({ lot, today, onDirty, onSave, onCancel }: Props) {
           </button>
           <section aria-label="駐車場の情報" className="flex flex-col gap-3 border-t border-line pt-4">
             <h3 className="font-bold">駐車場の情報</h3>
-            <Field label="名前">
-              <input className={inputClass} value={draft.name} onChange={(e) => edit({ name: e.target.value })} />
+            <Field label="名前" required>
+              <input required className={inputClass} value={draft.name} onChange={(e) => edit({ name: e.target.value })} />
             </Field>
             <Field label="住所">
               <textarea rows={1} className={textareaClass} value={draft.address} onChange={(e) => edit({ address: e.target.value })} />
@@ -242,8 +243,8 @@ function SpaceFields({ space, onPatch }: { space: Space; onPatch: (p: Partial<Sp
   const parsed = parseFee(fee);
   return (
     <>
-      <Field label="番号または名前">
-        <input className={inputClass} value={space.label} onChange={(e) => onPatch({ label: e.target.value })} />
+      <Field label="番号または名前" required>
+        <input required className={inputClass} value={space.label} onChange={(e) => onPatch({ label: e.target.value })} />
       </Field>
       <Field label="種類">
         <select className={inputClass} value={space.kind} onChange={(e) => onPatch({ kind: e.target.value as SpaceKind })}>
@@ -295,10 +296,10 @@ function BulkAdd({ onAdd }: { onAdd: (labels: string[], direction: "right" | "do
   }
 
   return (
-    <form aria-label="区画を追加" onSubmit={submit} className="flex flex-col gap-3 border border-line p-4">
+    <form aria-label="区画を追加" noValidate onSubmit={submit} className="flex flex-col gap-3 border border-line p-4">
       <h3 className="font-bold">区画をまとめて追加</h3>
-      <Field label="番号(例: 1-5, 7, 10-8)" error={error}>
-        <textarea rows={1} className={textareaClass} value={text} onChange={(e) => setText(e.target.value)} />
+      <Field label="番号(例: 1-5, 7, 10-8)" required error={error}>
+        <textarea required rows={1} className={textareaClass} value={text} onChange={(e) => setText(e.target.value)} />
       </Field>
       <Field label="並べる向き">
         <select className={inputClass} value={direction} onChange={(e) => setDirection(e.target.value as "right" | "down")}>

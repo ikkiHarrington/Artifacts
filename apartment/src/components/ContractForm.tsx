@@ -2,7 +2,7 @@ import { useState } from "react";
 import { validateContract, type ContractErrors } from "@/lib/parking";
 import type { Contract, ParkingLot } from "@/types/parking";
 import { CarPicker } from "./CarPicker";
-import { dangerButton, Field, inputClass, parseFee, primaryButton, secondaryButton, textareaClass } from "./ui";
+import { dangerButton, Field, inputClass, parseFee, primaryButton, RequiredNote, secondaryButton, textareaClass } from "./ui";
 
 interface Props {
   title: string;
@@ -28,10 +28,10 @@ export function ContractForm({ title, initial, lot, onDelete, onDirty, onSave, o
   };
   const setCar = (patch: Partial<Contract["car"]>) => set({ car: { ...c.car, ...patch } });
   const field = (key: "name" | "room" | "phone" | "email", type = "text") => (
-    <input type={type} className={inputClass} value={c[key]} onChange={(e) => set({ [key]: e.target.value })} />
+    <input type={type} required={key === "name"} className={inputClass} value={c[key]} onChange={(e) => set({ [key]: e.target.value })} />
   );
   const day = (key: "startDate" | "termEndDate" | "endDate") => (
-    <input type="date" max="9999-12-31" className={inputClass} value={c[key]} onChange={(e) => set({ [key]: e.target.value })} />
+    <input type="date" required={key === "startDate"} max="9999-12-31" className={inputClass} value={c[key]} onChange={(e) => set({ [key]: e.target.value })} />
   );
 
   async function submit(e: React.FormEvent) {
@@ -48,7 +48,8 @@ export function ContractForm({ title, initial, lot, onDelete, onDirty, onSave, o
   return (
     <form aria-label={title} noValidate onSubmit={submit} className="flex flex-col gap-4">
       <h3 className="text-lg font-bold">{title}</h3>
-      <Field label="契約者名(必須)" error={errors.name}>
+      <RequiredNote />
+      <Field label="契約者名" required error={errors.name}>
         {field("name")}
       </Field>
       <fieldset className="flex flex-wrap gap-x-5 text-[15px]">
@@ -63,7 +64,7 @@ export function ContractForm({ title, initial, lot, onDelete, onDirty, onSave, o
       {c.renter === "resident" && <Field label="部屋番号">{field("room")}</Field>}
       <Field label="電話">{field("phone", "tel")}</Field>
       <Field label="メール">{field("email", "email")}</Field>
-      <Field label="開始日(必須)" error={errors.startDate}>
+      <Field label="開始日" required error={errors.startDate}>
         {day("startDate")}
       </Field>
       <Field label="契約満了日(更新を確認する目安)" error={errors.termEndDate}>

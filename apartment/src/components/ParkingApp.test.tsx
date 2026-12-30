@@ -56,6 +56,9 @@ it("空き区画に契約を登録できる。月額は区画の標準の賃料�
   await user.click(await slot(/^1番 空き/));
   await user.click(screen.getByRole("button", { name: "契約を登録" }));
   expect(screen.getByLabelText("月額(円)")).toHaveValue("7000");
+  expect(screen.getByRole("form")).toHaveTextContent("* は必須の項目です");
+  expect(screen.getByRole("form")).toHaveTextContent("契約者名*");
+  expect(screen.getByRole("form").querySelectorAll("label input:required")).toHaveLength(2);
   await user.click(screen.getByRole("button", { name: "保存" }));
   expect(screen.getByText("契約者名を入力してください")).toBeInTheDocument();
 
@@ -127,7 +130,7 @@ it("駐車場を作り、欠番のある区画をまとめて置ける", async (
   serve();
   const user = userEvent.setup();
   render(<ParkingApp />);
-  await user.type(await screen.findByLabelText("駐車場の名前"), "駅前");
+  await user.type(await screen.findByLabelText(/駐車場の名前/), "駅前");
   await user.click(screen.getByRole("button", { name: "追加" }));
   await user.click(await screen.findByRole("button", { name: "区画を置く" }));
   const bulk = within(screen.getByRole("form", { name: "区画を追加" }));

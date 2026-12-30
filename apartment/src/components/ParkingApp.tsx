@@ -99,8 +99,8 @@ export function ParkingApp() {
         {showForm ? (
           <form onSubmit={submit} className="flex max-w-md flex-col gap-4">
             <h1 className="text-2xl font-bold">駐車場を追加</h1>
-            <Field label="駐車場の名前">
-              <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
+            <Field label="駐車場の名前" required>
+              <input required className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
             <div className="flex gap-2">
               <button type="submit" className={primaryButton} disabled={!name.trim()}>

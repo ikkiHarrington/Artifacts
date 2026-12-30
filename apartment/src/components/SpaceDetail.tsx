@@ -144,9 +144,10 @@ export function SpaceDetail({ view, lot, today, onChange, onDirty }: Props) {
               </div>
               {mode.kind === "end" ? (
                 <form noValidate onSubmit={submitEnd} className="flex flex-col gap-3" aria-label="解約を登録">
-                  <Field label="解約日(この日まで使用中)" error={mode.error}>
+                  <Field label="解約日(この日まで使用中)" required error={mode.error}>
                     <input
                       type="date"
+                      required
                       max="9999-12-31"
                       className={inputClass}
                       value={mode.date}

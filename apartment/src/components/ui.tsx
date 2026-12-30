@@ -8,13 +8,34 @@ export const inputClass = "min-h-11 w-full border border-line-strong bg-white px
 /** 長い文でも見切れないよう、内容に合わせて広がる */
 export const textareaClass = `${inputClass} field-sizing-content py-2 leading-relaxed`;
 
-export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+/** 必須の項目は required を付けると、名前の横に * が出る。中の入力欄にも required を付ける */
+export function Field({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1 text-sm">
-      <span className="text-muted">{label}</span>
+      <span className="text-muted">
+        {label}
+        {required && <RequiredMark />}
+      </span>
       {children}
       {error && <span className="font-bold text-danger">{error}</span>}
     </label>
+  );
+}
+
+function RequiredMark() {
+  return (
+    <span aria-hidden="true" className="ml-1 font-bold text-danger">
+      *
+    </span>
+  );
+}
+
+/** * の意味の説明。必須の項目があるフォームの先頭に置く */
+export function RequiredNote() {
+  return (
+    <p className="text-sm text-muted">
+      <span className="font-bold text-danger">*</span> は必須の項目です
+    </p>
   );
 }
 
